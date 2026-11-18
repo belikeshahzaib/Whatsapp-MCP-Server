@@ -4,6 +4,7 @@ from pathlib import Path
 # Add project root (whatapp_mcp_server) to sys.path BEFORE importing from src
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from src.whatsapp.client import WhatsAppClient
 from mcp.server.mcpserver import MCPServer
 from src.database.repository import search_contacts
 from src.database.repository import get_messages
@@ -11,6 +12,7 @@ from src.database.repository import list_chats
 
 mcp = MCPServer("Whatsapp MCP Server")
 
+whatsapp_client = WhatsAppClient()
 # Registering our first tool
 @mcp.tool()
 def ping() -> str:
@@ -75,6 +77,19 @@ def list_chats_tool(
 
     return list_chats(limit, cursor)
 
+@mcp.tool(name="send_message")
+def send_message_tool(
+    recipient: str,
+    message: str,
+    preview_url: bool = False
+) -> dict:
+    """Send a WhatsApp text message using the WhatsApp Cloud API."""
+
+    return whatsapp_client.send_text_message(
+        recipient=recipient,
+        message=message,
+        preview_url=preview_url
+    )
 
 if __name__ == "__main__":
     mcp.run()
