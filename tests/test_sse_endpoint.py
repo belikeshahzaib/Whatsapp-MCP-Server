@@ -3,9 +3,12 @@ import asyncio
 import json
 import hmac
 import hashlib
-import httpx
+import socket
 
-from src.webhook.server import APP_SECRET
+import httpx
+import uvicorn
+
+from src.webhook.server import app, APP_SECRET
 
 
 async def test_sse_endpoint():
@@ -33,39 +36,76 @@ async def test_sse_endpoint():
         hashlib.sha256
     ).hexdigest()
 
-    async with httpx.AsyncClient(
-        base_url="http://127.0.0.1:8000",
-        timeout=10
-    ) as client:
+    # Find an available local port.
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.bind(("127.0.0.1", 0))
+    sock.listen()
+    sock.setblocking(False)
 
-        async with client.stream("GET", "/events") as stream:
+    port = sock.getsockname()[1]
 
-            assert stream.status_code == 200
-            print("SSE HTTP connection established!")
+    # Start Uvicorn in the background.
+    config = uvicorn.Config(
+        app,
+        log_level="error"
+    )
 
-            # Give the server time to register this subscriber.
-            await asyncio.sleep(0.3)
+    server = uvicorn.Server(config)
 
-            response = await client.post(
-                "/webhook",
-                content=body,
-                headers={
-                    "Content-Type": "application/json",
-                    "X-Hub-Signature-256": signature
-                }
-            )
+    server_task = asyncio.create_task(
+        server.serve(sockets=[sock])
+    )
 
-            assert response.status_code == 200
+    try:
+        # Wait until the server is ready.
+        for _ in range(100):
+            if server.started:
+                break
+            await asyncio.sleep(0.05)
+        else:
+            raise RuntimeError("Uvicorn server failed to start")
 
-            async for line in stream.aiter_lines():
-                if line.startswith("data: "):
-                    event = json.loads(line[6:])
+        async with httpx.AsyncClient(
+            base_url=f"http://127.0.0.1:{port}",
+            timeout=10
+        ) as client:
 
-                    assert event["text"] == "Hello from SSE!"
-                    assert event["from"] == "923001234567"
+            async with client.stream("GET", "/events") as stream:
 
-                    print("Real-time SSE event received!")
-                    break
+                assert stream.status_code == 200
+                print("SSE HTTP connection established!")
+
+                # Allow the SSE subscriber to register.
+                await asyncio.sleep(0.3)
+
+                response = await client.post(
+                    "/webhook",
+                    content=body,
+                    headers={
+                        "Content-Type": "application/json",
+                        "X-Hub-Signature-256": signature
+                    }
+                )
+
+                assert response.status_code == 200
+
+                async for line in stream.aiter_lines():
+                    if line.startswith("data: "):
+                        event = json.loads(line[6:])
+
+                        assert event["text"] == "Hello from SSE!"
+                        assert event["from"] == "923001234567"
+
+                        print("Real-time SSE event received!")
+                        break
+                else:
+                    raise AssertionError("No SSE event received")
+
+    finally:
+        # Always stop the temporary server.
+        server.should_exit = True
+        await server_task
 
 
 if __name__ == "__main__":

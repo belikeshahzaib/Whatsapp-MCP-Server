@@ -4,7 +4,7 @@ import re
 
 import httpx
 from dotenv import load_dotenv
-
+from src.database.repository import add_outgoing_message
 
 class WhatsAppClient:
 
@@ -68,9 +68,21 @@ class WhatsAppClient:
                 json=payload,
                 timeout=20.0,
             )
-
             response.raise_for_status()
-            return response.json()
+            
+            result = response.json()
+            
+            # Save the outgoing message after successful API delivery acceptance.
+            messages = result.get("messages", [])
+            
+            if messages and messages[0].get("id"):
+                add_outgoing_message(
+                    phone=recipient,
+                    wa_message_id=messages[0]["id"],
+                    content=message
+                )
+            
+            return result
 
         except httpx.HTTPStatusError as error:
             try:

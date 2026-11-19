@@ -371,3 +371,75 @@ def get_or_create_chat(phone: str):
 
     finally:
         connection.close()
+
+
+def add_outgoing_message(
+    phone: str,
+    wa_message_id: str,
+    content: str
+):
+    """Store an outgoing WhatsApp message."""
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+
+        # Find or create the recipient's chat.
+        cursor.execute(
+            "SELECT contact_id FROM contacts WHERE phone = ?",
+            (phone,)
+        )
+        contact = cursor.fetchone()
+
+        if contact:
+            contact_id = contact["contact_id"]
+        else:
+            cursor.execute(
+                """
+                INSERT INTO contacts (name, phone)
+                VALUES (?, ?)
+                """,
+                (phone, phone)
+            )
+            contact_id = cursor.lastrowid
+
+        cursor.execute(
+            "SELECT chat_id FROM chats WHERE contact_id = ?",
+            (contact_id,)
+        )
+        chat = cursor.fetchone()
+
+        if chat:
+            chat_id = chat["chat_id"]
+        else:
+            cursor.execute(
+                "INSERT INTO chats (contact_id) VALUES (?)",
+                (contact_id,)
+            )
+            chat_id = cursor.lastrowid
+
+        cursor.execute(
+            """
+            INSERT INTO messages
+                (chat_id, wa_message_id, sender, content, status)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (chat_id, wa_message_id, "me", content, "sent")
+        )
+
+        cursor.execute(
+            """
+            UPDATE chats
+            SET last_message_at = CURRENT_TIMESTAMP
+            WHERE chat_id = ?
+            """,
+            (chat_id,)
+        )
+
+        connection.commit()
+
+        return cursor.lastrowid
+
+    finally:
+        connection.close()

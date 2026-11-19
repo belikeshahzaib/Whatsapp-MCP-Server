@@ -1,6 +1,8 @@
 
 from unittest.mock import patch, Mock
 
+import httpx
+
 from src.whatsapp.client import WhatsAppClient
 
 
@@ -10,6 +12,12 @@ def test_successful_message():
     fake_response = Mock()
     fake_response.json.return_value = {
         "messaging_product": "whatsapp",
+        "contacts": [
+            {
+                "input": "923001234567",
+                "wa_id": "923001234567"
+            }
+        ],
         "messages": [
             {"id": "wamid.TEST123"}
         ]
@@ -17,8 +25,12 @@ def test_successful_message():
 
     fake_response.raise_for_status.return_value = None
 
-    with patch("src.whatsapp.client.httpx.post",
-               return_value=fake_response) as mock_post:
+    with patch(
+        "src.whatsapp.client.httpx.post",
+        return_value=fake_response
+    ) as mock_post, patch(
+        "src.whatsapp.client.add_outgoing_message"
+    ) as mock_save:
 
         result = client.send_text_message(
             recipient="923001234567",
@@ -27,16 +39,23 @@ def test_successful_message():
 
         print("API result:", result)
 
-        # Verify that HTTP POST was called
+        # Verify HTTP request
         mock_post.assert_called_once()
 
-        # Verify recipient in request
         sent_payload = mock_post.call_args.kwargs["json"]
 
         assert sent_payload["to"] == "923001234567"
         assert sent_payload["text"]["body"] == "Hello from MCP!"
 
+        # Verify outgoing message persistence
+        mock_save.assert_called_once_with(
+            phone="923001234567",
+            wa_message_id="wamid.TEST123",
+            content="Hello from MCP!"
+        )
+
         print("SUCCESS: Message request tested!")
+        print("SUCCESS: Outgoing message persistence triggered!")
 
 
 def test_invalid_phone_number():
@@ -68,9 +87,6 @@ def test_empty_message():
 
 
 def test_meta_api_error():
-    import httpx
-    from unittest.mock import Mock, patch
-
     client = WhatsAppClient()
 
     fake_response = Mock()
@@ -107,9 +123,6 @@ def test_meta_api_error():
 
 
 def test_network_error():
-    import httpx
-    from unittest.mock import patch
-
     client = WhatsAppClient()
 
     with patch(
@@ -134,3 +147,5 @@ if __name__ == "__main__":
     test_empty_message()
     test_meta_api_error()
     test_network_error()
+
+    print("\nAll WhatsApp client tests passed!")
