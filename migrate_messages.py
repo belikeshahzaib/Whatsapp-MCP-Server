@@ -1,56 +1,57 @@
 
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).parent / "src"))
-
-from database.connection import get_connection
+from src.database.connection import get_connection
 
 connection = get_connection()
 
 try:
-    # Temporarily disable foreign-key enforcement
-    connection.execute("PRAGMA foreign_keys = OFF")
-
     cursor = connection.cursor()
+
+    # Inspect the existing schema
+    cursor.execute("PRAGMA table_info(messages)")
+    columns = {row["name"] for row in cursor.fetchall()}
+
+    has_wa_message_id = "wa_message_id" in columns
+    has_status = "status" in columns
+
+    connection.execute("PRAGMA foreign_keys = OFF")
     cursor.execute("BEGIN")
 
-    # Create the replacement table with the foreign key
     cursor.execute("""
         CREATE TABLE messages_new (
             message_id INTEGER PRIMARY KEY AUTOINCREMENT,
             chat_id INTEGER NOT NULL,
+            wa_message_id TEXT UNIQUE,
             sender TEXT NOT NULL,
             content TEXT NOT NULL,
+            status TEXT,
             timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
-
-            FOREIGN KEY (chat_id)
-                REFERENCES chats(chat_id)
+            FOREIGN KEY (chat_id) REFERENCES chats(chat_id)
         )
     """)
 
-    # Copy existing messages
-    cursor.execute("""
+    # Preserve all existing data, including WhatsApp fields when present
+    wa_column = "wa_message_id" if has_wa_message_id else "NULL"
+    status_column = "status" if has_status else "NULL"
+
+    cursor.execute(f"""
         INSERT INTO messages_new
-            (message_id, chat_id, sender, content, timestamp)
+            (message_id, chat_id, wa_message_id, sender, content, status, timestamp)
         SELECT
-            message_id, chat_id, sender, content, timestamp
+            message_id, chat_id, {wa_column}, sender, content,
+            {status_column}, timestamp
         FROM messages
     """)
 
-    # Replace the old table
     cursor.execute("DROP TABLE messages")
     cursor.execute("ALTER TABLE messages_new RENAME TO messages")
 
     connection.commit()
-
-    print("Migration completed successfully!")
+    print("Messages migration completed successfully!")
 
 except Exception:
     connection.rollback()
     raise
 
 finally:
-    # Restore foreign-key enforcement
     connection.execute("PRAGMA foreign_keys = ON")
     connection.close()

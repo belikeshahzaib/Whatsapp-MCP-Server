@@ -4,7 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 
-from database.repository import get_messages
+from src.database.repository import get_messages
 
 # First page
 print("===== FIRST PAGE =====")

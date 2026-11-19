@@ -227,7 +227,6 @@ def add_message(chat_id: int, sender: str, content: str):
     try:
         cursor = connection.cursor()
 
-        # Insert the message
         cursor.execute(
             """
             INSERT INTO messages (chat_id, sender, content)
@@ -238,7 +237,6 @@ def add_message(chat_id: int, sender: str, content: str):
 
         message_id = cursor.lastrowid
 
-        # Update the chat timestamp
         cursor.execute(
             """
             UPDATE chats
@@ -248,11 +246,128 @@ def add_message(chat_id: int, sender: str, content: str):
             (chat_id,)
         )
 
-        # Commit both operations
         connection.commit()
 
         return message_id
 
     finally:
         connection.close()
+def add_incoming_message(
+    chat_id: int,
+    wa_message_id: str,
+    sender: str,
+    content: str
+):
+    """Store an incoming WhatsApp message only once."""
 
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute(
+            """
+            INSERT OR IGNORE INTO messages
+            (chat_id, sender, content, wa_message_id)
+            VALUES (?, ?, ?, ?)
+            """,
+            (chat_id, sender, content, wa_message_id)
+        )
+
+        inserted = cursor.rowcount == 1
+
+        if inserted:
+            cursor.execute(
+                """
+                UPDATE chats
+                SET last_message_at = CURRENT_TIMESTAMP
+                WHERE chat_id = ?
+                """,
+                (chat_id,)
+            )
+
+        connection.commit()
+
+        return inserted
+
+    finally:
+        connection.close()
+
+
+def update_message_status(wa_message_id: str, status: str):
+    """Update delivery status using WhatsApp's message ID."""
+
+    allowed_statuses = {"sent", "delivered", "read", "failed"}
+
+    if status not in allowed_statuses:
+        raise ValueError("Invalid WhatsApp message status")
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute(
+            """
+            UPDATE messages
+            SET status = ?
+            WHERE wa_message_id = ?
+            """,
+            (status, wa_message_id)
+        )
+
+        connection.commit()
+
+        return cursor.rowcount > 0
+
+    finally:
+        connection.close()
+
+def get_or_create_chat(phone: str):
+    """Find an existing chat by phone number or create one."""
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+
+        # Find existing contact
+        cursor.execute(
+            "SELECT contact_id FROM contacts WHERE phone = ?",
+            (phone,)
+        )
+        contact = cursor.fetchone()
+
+        if contact:
+            contact_id = contact["contact_id"]
+        else:
+            cursor.execute(
+                """
+                INSERT INTO contacts (name, phone)
+                VALUES (?, ?)
+                """,
+                (phone, phone)
+            )
+            contact_id = cursor.lastrowid
+
+        # Find existing chat
+        cursor.execute(
+            "SELECT chat_id FROM chats WHERE contact_id = ?",
+            (contact_id,)
+        )
+        chat = cursor.fetchone()
+
+        if chat:
+            chat_id = chat["chat_id"]
+        else:
+            cursor.execute(
+                "INSERT INTO chats (contact_id) VALUES (?)",
+                (contact_id,)
+            )
+            chat_id = cursor.lastrowid
+
+        connection.commit()
+        return chat_id
+
+    finally:
+        connection.close()

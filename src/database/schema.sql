@@ -17,8 +17,10 @@ CREATE TABLE IF NOT EXISTS chats (
 CREATE TABLE IF NOT EXISTS messages (
     message_id INTEGER PRIMARY KEY AUTOINCREMENT,
     chat_id INTEGER NOT NULL,
+    wa_message_id TEXT UNIQUE,
     sender TEXT NOT NULL,
     content TEXT NOT NULL,
+    status TEXT,
     timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
 
     FOREIGN KEY (chat_id)

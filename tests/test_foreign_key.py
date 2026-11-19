@@ -3,7 +3,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 
-from database.connection import get_connection
+from src.database.connection import get_connection
 
 connection = get_connection()
 
@@ -15,18 +15,16 @@ try:
         INSERT INTO messages (chat_id, sender, content)
         VALUES (?, ?, ?)
         """,
-        (101, "Ahmad", "Hello Ali!")
+        (999, "Ahmad", "Testing invalid chat")
     )
 
     connection.commit()
-    cursor.execute("SELECT * FROM messages")
+    print("Unexpected: invalid message was accepted!")
 
-    messages = cursor.fetchall()
-    
-    for message in messages:
-        print(dict(message))
-
-    print("Message inserted successfully!")
+except Exception as error:
+    connection.rollback()
+    print("Foreign key protection working!")
+    print(error)
 
 finally:
     connection.close()
