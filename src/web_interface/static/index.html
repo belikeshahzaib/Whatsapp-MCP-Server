@@ -1,0 +1,108 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>WhatsApp Web</title>
+
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+
+    <div class="app-container">
+
+        <!-- LEFT SIDEBAR -->
+        <aside class="sidebar">
+
+            <header class="sidebar-header">
+                <h2>WhatsApp</h2>
+
+                <div class="header-actions">
+                    <button id="simulateIncomingButton" title="Simulate incoming message">
+                        ↓
+                    </button>
+                    <button title="New chat">＋</button>
+                    <button title="Menu">⋮</button>
+                </div>
+            </header>
+
+            <div class="search-container">
+                <input
+                    type="text"
+                    id="searchInput"
+                    placeholder="Search or start a new chat"
+                >
+            </div>
+
+            <div class="chat-list" id="chatList">
+                <p class="loading">Loading conversations...</p>
+            </div>
+
+        </aside>
+
+
+        <!-- MAIN CHAT AREA -->
+        <main class="chat-area">
+
+            <section class="welcome-screen" id="welcomeScreen">
+
+                <div class="welcome-content">
+                    <h1>WhatsApp Web</h1>
+
+                    <p>
+                        Send and receive messages using your
+                        local WhatsApp simulator.
+                    </p>
+
+                    <p class="welcome-hint">
+                        Select a conversation to get started.
+                    </p>
+                </div>
+
+            </section>
+
+
+            <section class="conversation" id="conversation">
+
+                <header class="conversation-header">
+
+                    <div>
+                        <h3 id="contactName">Contact</h3>
+                        <p id="contactPhone"></p>
+                    </div>
+
+                </header>
+
+
+                <div class="messages" id="messages">
+                </div>
+
+
+                <form class="message-composer" id="messageForm">
+
+                    <input
+                        type="text"
+                        id="messageInput"
+                        placeholder="Type a message"
+                        autocomplete="off"
+                    >
+
+                    <button type="submit" id="sendButton">
+                        Send
+                    </button>
+
+                </form>
+
+            </section>
+
+        </main>
+
+    </div>
+
+    <script src="/static/app.js"></script>
+
+</body>
+</html>
