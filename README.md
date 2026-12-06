@@ -49,7 +49,7 @@ requirements.txt
 
 ## Prerequisites
 
-- Python 3.11 or newer
+- Python 3.10 or newer
 - Node.js (only needed for the MCP Inspector used by `mcp dev`)
 - For real WhatsApp messaging: a [Meta Developer](https://developers.facebook.com/) account with a WhatsApp Business app
 - For receiving real messages locally: a tunnel tool such as [ngrok](https://ngrok.com)
